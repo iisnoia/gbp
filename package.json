@@ -1,0 +1,14 @@
+{
+  "name": "gbp",
+  "version": "1.0.0",
+  "description": "Gestion de Budget Personnel",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "chalk": "^4.1.2",
+    "express": "^5.2.1",
+    "inquirer": "^8.2.6"
+  }
+}
