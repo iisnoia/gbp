@@ -6,12 +6,13 @@ const path = require('path');
 
 const app = express();
 const PORT = 3000;
+const BASE = '/gbp';
 const SESSIONS_DIR = path.join(__dirname, 'sessions');
 
 if (!fs.existsSync(SESSIONS_DIR)) fs.mkdirSync(SESSIONS_DIR);
 
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(BASE, express.static(path.join(__dirname, 'public')));
 
 // --- Session helpers ---
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -49,7 +50,7 @@ function requireSession(req, res, next) {
 
 // --- Session management ---
 
-app.post('/api/sessions', (req, res) => {
+app.post(BASE + '/api/sessions', (req, res) => {
   let code;
   do { code = generateCode(); } while (sessionExists(code));
   const now = new Date().toISOString();
@@ -58,13 +59,13 @@ app.post('/api/sessions', (req, res) => {
   res.json({ code });
 });
 
-app.get('/api/sessions/:code', (req, res) => {
+app.get(BASE + '/api/sessions/:code', (req, res) => {
   const code = req.params.code.toUpperCase();
   if (!sessionExists(code)) return res.status(404).json({ error: 'Session introuvable' });
   res.json({ ok: true, code });
 });
 
-app.put('/api/sessions/:code/rename', requireSession, (req, res) => {
+app.put(BASE + '/api/sessions/:code/rename', requireSession, (req, res) => {
   const { newCode } = req.body;
   if (!newCode || typeof newCode !== 'string')
     return res.status(400).json({ error: 'Nouveau code invalide' });
@@ -81,7 +82,7 @@ app.put('/api/sessions/:code/rename', requireSession, (req, res) => {
   res.json({ ok: true, code: upper });
 });
 
-app.get('/api/admin/sessions', (req, res) => {
+app.get(BASE + '/api/admin/sessions', (req, res) => {
   const files = fs.readdirSync(SESSIONS_DIR).filter(f => f.endsWith('.json'));
   const sessions = files.map(f => {
     const code = f.replace('.json', '');
@@ -102,7 +103,7 @@ app.get('/api/admin/sessions', (req, res) => {
 });
 
 // --- Stats ---
-app.get('/api/sessions/:code/stats', requireSession, (req, res) => {
+app.get(BASE + '/api/sessions/:code/stats', requireSession, (req, res) => {
   const data = loadSession(req.sessionCode);
   const revenus  = data.transactions.filter(t => t.type === 'revenu').reduce((s, t) => s + t.montant, 0);
   const depenses = data.transactions.filter(t => t.type === 'depense').reduce((s, t) => s + t.montant, 0);
@@ -119,12 +120,12 @@ app.get('/api/sessions/:code/stats', requireSession, (req, res) => {
 });
 
 // --- Custom categories ---
-app.get('/api/sessions/:code/categories', requireSession, (req, res) => {
+app.get(BASE + '/api/sessions/:code/categories', requireSession, (req, res) => {
   const data = loadSession(req.sessionCode);
   res.json(data.categories || { depense: [], revenu: [] });
 });
 
-app.post('/api/sessions/:code/categories', requireSession, (req, res) => {
+app.post(BASE + '/api/sessions/:code/categories', requireSession, (req, res) => {
   const { type, name } = req.body;
   if (!['depense', 'revenu'].includes(type))
     return res.status(400).json({ error: 'Type invalide' });
@@ -140,7 +141,7 @@ app.post('/api/sessions/:code/categories', requireSession, (req, res) => {
   res.json({ ok: true, name: trimmed });
 });
 
-app.delete('/api/sessions/:code/categories/:type/:name', requireSession, (req, res) => {
+app.delete(BASE + '/api/sessions/:code/categories/:type/:name', requireSession, (req, res) => {
   const { type, name } = req.params;
   if (!['depense', 'revenu'].includes(type))
     return res.status(400).json({ error: 'Type invalide' });
@@ -152,13 +153,13 @@ app.delete('/api/sessions/:code/categories/:type/:name', requireSession, (req, r
 });
 
 // --- Transactions ---
-app.get('/api/sessions/:code/transactions', requireSession, (req, res) => {
+app.get(BASE + '/api/sessions/:code/transactions', requireSession, (req, res) => {
   const data = loadSession(req.sessionCode);
   const sorted = [...data.transactions].sort((a, b) => b.date.localeCompare(a.date));
   res.json(sorted);
 });
 
-app.post('/api/sessions/:code/transactions', requireSession, (req, res) => {
+app.post(BASE + '/api/sessions/:code/transactions', requireSession, (req, res) => {
   const { type, description, montant, categorie, date } = req.body;
   if (!type || !description || !montant || !categorie || !date)
     return res.status(400).json({ error: 'Champs manquants' });
@@ -176,7 +177,7 @@ app.post('/api/sessions/:code/transactions', requireSession, (req, res) => {
   res.status(201).json(t);
 });
 
-app.delete('/api/sessions/:code/transactions/:id', requireSession, (req, res) => {
+app.delete(BASE + '/api/sessions/:code/transactions/:id', requireSession, (req, res) => {
   const id = parseInt(req.params.id, 10);
   const data = loadSession(req.sessionCode);
   const before = data.transactions.length;
@@ -187,11 +188,11 @@ app.delete('/api/sessions/:code/transactions/:id', requireSession, (req, res) =>
 });
 
 // --- Budgets ---
-app.get('/api/sessions/:code/budgets', requireSession, (req, res) => {
+app.get(BASE + '/api/sessions/:code/budgets', requireSession, (req, res) => {
   res.json(loadSession(req.sessionCode).budgets);
 });
 
-app.put('/api/sessions/:code/budgets', requireSession, (req, res) => {
+app.put(BASE + '/api/sessions/:code/budgets', requireSession, (req, res) => {
   const { categorie, limite } = req.body;
   if (!categorie || typeof limite !== 'number' || limite <= 0)
     return res.status(400).json({ error: 'Données invalides' });
@@ -203,7 +204,7 @@ app.put('/api/sessions/:code/budgets', requireSession, (req, res) => {
   res.json({ ok: true });
 });
 
-app.delete('/api/sessions/:code/budgets/:categorie', requireSession, (req, res) => {
+app.delete(BASE + '/api/sessions/:code/budgets/:categorie', requireSession, (req, res) => {
   const data = loadSession(req.sessionCode);
   data.budgets = data.budgets.filter(b => b.categorie !== req.params.categorie);
   saveSession(req.sessionCode, data);
@@ -211,7 +212,7 @@ app.delete('/api/sessions/:code/budgets/:categorie', requireSession, (req, res) 
 });
 
 // --- Rapport ---
-app.get('/api/sessions/:code/rapport', requireSession, (req, res) => {
+app.get(BASE + '/api/sessions/:code/rapport', requireSession, (req, res) => {
   const data = loadSession(req.sessionCode);
   const totaux = {};
   for (const t of data.transactions.filter(t => t.type === 'depense')) {
@@ -224,14 +225,14 @@ app.get('/api/sessions/:code/rapport', requireSession, (req, res) => {
   res.json({ items, total });
 });
 
-// Fallback: serve index.html for any non-API route (client-side routing)
-app.get('/{*path}', (req, res) => {
+// Fallback: serve index.html for any non-API route under /gbp (client-side routing)
+app.get(BASE + '/{*path}', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 const http = require('http');
 const server = http.createServer(app);
-server.listen(PORT, '0.0.0.0', () => {
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`GBP server running on port ${PORT}`);
 });
 server.on('error', err => {
